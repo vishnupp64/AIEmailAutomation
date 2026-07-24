@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmailStatus {
+  UNREAD
+  READ
+  DRAFT
+  REPLIED
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  REFUNDED
+  CANCELLED
+}
+
+enum DocumentStatus {
+  PROCESSING
+  INDEXED
+  FAILED
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  emails Email[]
+  orders Order[]
+  documents KnowledgeDocument[]
+  templates PromptTemplate[]
+  logs ActivityLog[]
+}
+
+model Email {
+  id String @id @default(cuid())
+  gmailId String? @unique
+  threadId String?
+  from String
+  to String
+  subject String
+  body String @db.Text
+  summary String? @db.Text
+  intent String?
+  suggestedReply String? @db.Text
+  status EmailStatus @default(UNREAD)
+  receivedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+  orders Order[]
+  @@index([userId, receivedAt])
+}
+
+model Attachment {
+  id String @id @default(cuid())
+  filename String
+  mimeType String
+  path String
+  size Int
+  emailId String
+  email Email @relation(fields: [emailId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id String @id @default(cuid())
+  orderNumber String
+  customerName String
+  customerEmail String?
+  amount Decimal? @db.Decimal(12, 2)
+  currency String @default("USD")
+  items Json?
+  status OrderStatus @default(PENDING)
+  orderedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailId String?
+  email Email? @relation(fields: [emailId], references: [id], onDelete: SetNull)
+  @@unique([userId, orderNumber])
+  @@index([userId, status])
+}
+
+model KnowledgeDocument {
+  id String @id @default(cuid())
+  name String
+  mimeType String
+  path String
+  text String @db.Text
+  status DocumentStatus @default(PROCESSING)
+  chunkCount Int @default(0)
+  error String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model PromptTemplate {
+  id String @id @default(cuid())
+  name String
+  category String
+  subject String
+  prompt String @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, category])
+}
+
+model ActivityLog {
+  id String @id @default(cuid())
+  action String
+  entity String
+  entityId String?
+  details Json?
+  createdAt DateTime @default(now())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}

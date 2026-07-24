@@ -1,0 +1,2 @@
+import cron from 'node-cron'; import { env } from '../../config/env.js'; import { prisma } from '../../config/db.js'; import { emailService } from '../email/email.service.js';
+export function startJobs() { if (!cron.validate(env.EMAIL_SYNC_CRON)) throw new Error('Invalid EMAIL_SYNC_CRON'); cron.schedule(env.EMAIL_SYNC_CRON, async () => { if (!env.GMAIL_REFRESH_TOKEN) return; for (const user of await prisma.user.findMany({ select: { id: true } })) await emailService.sync(user.id).catch(error => console.error('Scheduled email sync failed', error)); }); }
